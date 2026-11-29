@@ -1,0 +1,65 @@
+# n8n-nodes-logimu
+
+An [n8n](https://n8n.io/) community node for [Logimu](https://www.logimu.com/): Amazon (11 marketplaces) and Walmart US product data in your workflows. Look up a product by ASIN or barcode with its price, buy box, sellers, sales rank and the observed price, rank and seller history; search products; read a listing's offers, a Best Sellers list or Today's Deals.
+
+[Installation](#installation) · [Credentials](#credentials) · [Operations](#operations) · [Example](#example) · [Pricing](#pricing) · [Resources](#resources)
+
+## Installation
+
+In n8n: **Settings → Community Nodes → Install**, enter `n8n-nodes-logimu`, and confirm. See n8n's [community nodes installation guide](https://docs.n8n.io/integrations/community-nodes/installation/).
+
+The node is usable as a tool by n8n's AI Agent node.
+
+## Credentials
+
+1. Get an API key at [api.logimu.com](https://api.logimu.com/) (plans from $19/month, 14-day money-back guarantee).
+2. In n8n, create a **Logimu API** credential and paste the key (`sk_live_...`). Leave **Base URL** as `https://api.logimu.com`.
+
+The credential test calls `GET /v1/account`, which costs nothing.
+
+## Operations
+
+Marketplaces: Amazon US, UK, Germany, Canada, Australia, France, Italy, Spain, Japan, Mexico and Brazil, and Walmart US where noted.
+
+| Resource | Operation | API call | What comes back |
+|---|---|---|---|
+| Product | Get | `GET /v1/product?asin=` | The product record: price, buy box, every observed seller, sales rank, page content, price / rank / buy-box history. Read mode: stored record, read if not held, or read the page now. Amazon and Walmart. |
+| Product | Get by Barcode | `GET /v1/product?gtin=` | The same record found by UPC, EAN, GTIN or ISBN-13; other listings with the barcode in `gtin_matches`. |
+| Product | Get History | `GET /v1/product?history_only=true` | The stored price, sales rank, seller and rating series alone. |
+| Search | Ranked Shortlist | `GET /v1/shopping` | A ranked, grouped shortlist of products, with brand, price, stock and limit filters. Amazon and Walmart. |
+| Search | Live Results Page | `GET /v1/serp` | The marketplace's own search results page for a query, read now. Amazon and Walmart. |
+| Offer | Get Many | `GET /v1/offers` | Every offer on the listing's offers page now: seller, price, condition, buy box, FBA or FBM, delivery; optionally as seen from a US ZIP code. |
+| Best Seller | Get Many | `GET /v1/bestsellers` | The top 100 of a Best Sellers category by its URL, or the top-level categories. |
+| Deal | Get Many | `GET /v1/deals` | Today's Deals, filtered by brand, price, discount or Prime Exclusive. |
+
+Every answer carries the time its data was read (`observed_at`, `as_of`). Full parameter reference: [api.logimu.com/docs](https://api.logimu.com/docs).
+
+## Example
+
+Check a supplier's barcodes against Amazon every morning:
+
+1. **Schedule Trigger**, daily.
+2. **Google Sheets**: read the rows with a `barcode` column.
+3. **Logimu** → Product → Get by Barcode, Barcode `{{ $json.barcode }}`, Marketplace Amazon US.
+4. **Google Sheets**: write back `asin`, `price`, `buybox_seller` and `seller_count`.
+
+For thousands of rows, Logimu's [batch API](https://api.logimu.com/docs#batch) takes the whole list in one request.
+
+## Pricing
+
+Calls are billed in credits from your Logimu plan, at the prices in the [docs](https://api.logimu.com/docs#credits): a stored product record 0.5, a history lookup 0.05, a page read now 1, a ranked search 2, an offers page 0.5, a search page, deals page or 50 best sellers 1. A lookup that finds nothing, an empty result and a failed read are not billed.
+
+## Resources
+
+- [Logimu API docs](https://api.logimu.com/docs) · [OpenAPI](https://api.logimu.com/openapi.json)
+- [Free ASIN lookup](https://www.logimu.com/asin-lookup/) to try a product in the browser
+- [Logimu MCP server](https://www.logimu.com/shopping-mcp/) for Claude, ChatGPT and other MCP clients
+- [n8n community nodes documentation](https://docs.n8n.io/integrations/#community-nodes)
+
+## Using the data
+
+Logimu licenses its data under its [terms](https://www.logimu.com/terms/). Whether a given use complies with Amazon's or Walmart's terms and with applicable law is for you to check.
+
+## License
+
+[MIT](LICENSE.md)
