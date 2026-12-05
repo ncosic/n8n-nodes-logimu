@@ -6,15 +6,17 @@ An [n8n](https://n8n.io/) community node for [Logimu](https://www.logimu.com/): 
 
 ## Installation
 
-For self-hosted n8n, install the [December 5 build](https://github.com/ncosic/n8n-nodes-logimu/releases/tag/self-hosted-20261205) in the nodes directory of the account that runs n8n. In a container, use the persistent n8n user directory. Run these commands as the n8n user:
+In self-hosted n8n, open **Settings > Community Nodes** and choose **Install**. Enter `n8n-nodes-logimu`, review the community node notice and choose **Install**. In your workflow, add **Logimu**, create a credential of type **Logimu API** and enter your API key.
+
+For a manual installation, run these commands as the account that runs n8n. In a container, use its persistent n8n user directory.
 
 ```sh
 mkdir -p ~/.n8n/nodes
 cd ~/.n8n/nodes
-npm install https://github.com/ncosic/n8n-nodes-logimu/releases/download/self-hosted-20261205/n8n-nodes-logimu-0.1.0.tgz
+npm install n8n-nodes-logimu
 ```
 
-Restart n8n, add a node to your workflow, and search for **Logimu**. Use **Logimu API** to save your own key. The release page lists the archive's SHA-256 checksum. Distribution through npm and verification for n8n Cloud are pending. [n8n's manual installation guide](https://docs.n8n.io/integrations/community-nodes/installation-and-management/manual-installation.md)
+Restart n8n after a manual installation. The [December 5 GitHub build](https://github.com/ncosic/n8n-nodes-logimu/releases/tag/self-hosted-20261205) also provides a downloadable archive and its checksum. Availability in n8n Cloud requires verification by n8n. [Manual installation guide](https://docs.n8n.io/integrations/community-nodes/installation-and-management/manual-installation.md)
 
 The node is usable as a tool by n8n's AI Agent node.
 
