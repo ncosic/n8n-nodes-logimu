@@ -3,6 +3,9 @@
 	"version": "0.1.0",
 	"description": "n8n node for Logimu: Amazon (11 marketplaces) and Walmart US product data. Product records by ASIN or barcode with price, buy box, sellers, sales rank and observed history; ranked product search; live offers, search pages, Best Sellers and Today's Deals.",
 	"license": "MIT",
+	"publishConfig": {
+		"access": "public"
+	},
 	"homepage": "https://www.logimu.com/",
 	"keywords": [
 		"n8n-community-node-package",
