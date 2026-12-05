@@ -6,7 +6,15 @@ An [n8n](https://n8n.io/) community node for [Logimu](https://www.logimu.com/): 
 
 ## Installation
 
-In n8n: **Settings → Community Nodes → Install**, enter `n8n-nodes-logimu`, and confirm. See n8n's [community nodes installation guide](https://docs.n8n.io/integrations/community-nodes/installation/).
+For self-hosted n8n, install the [December 5 build](https://github.com/ncosic/n8n-nodes-logimu/releases/tag/self-hosted-20261205) in the nodes directory of the account that runs n8n. In a container, use the persistent n8n user directory. Run these commands as the n8n user:
+
+```sh
+mkdir -p ~/.n8n/nodes
+cd ~/.n8n/nodes
+npm install https://github.com/ncosic/n8n-nodes-logimu/releases/download/self-hosted-20261205/n8n-nodes-logimu-0.1.0.tgz
+```
+
+Restart n8n, add a node to your workflow, and search for **Logimu**. Use **Logimu API** to save your own key. The release page lists the archive's SHA-256 checksum. Distribution through npm and verification for n8n Cloud are pending. [n8n's manual installation guide](https://docs.n8n.io/integrations/community-nodes/installation-and-management/manual-installation.md)
 
 The node is usable as a tool by n8n's AI Agent node.
 
