@@ -37,10 +37,12 @@ Marketplaces: Amazon US, UK, Germany, Canada, Australia, France, Italy, Spain, J
 | Product | Get by Barcode | `GET /v1/product?gtin=` | The same record found by UPC, EAN, GTIN or ISBN-13; other listings with the barcode in `gtin_matches`. |
 | Product | Get History | `GET /v1/product?history_only=true` | The stored price, sales rank, seller and rating series alone. |
 | Search | Ranked Shortlist | `GET /v1/shopping` | A ranked, grouped shortlist of products, with brand, price, stock and limit filters. Amazon and Walmart. |
-| Search | Live Results Page | `GET /v1/serp` | The marketplace's own search results page for a query, read now. Amazon and Walmart. |
+| Search | Live Results Page | `GET /v1/serp` | The marketplace's own search results for a query, read now, one item per result. **Return All**, or **Limit** (default 50): the node reads the results pages it needs, at most 10, and stops when the marketplace has no more. Amazon and Walmart. |
 | Offer | Get Many | `GET /v1/offers` | Every offer on the listing's offers page now: seller, price, condition, buy box, FBA or FBM, delivery; optionally as seen from a US ZIP code. |
 | Best Seller | Get Many | `GET /v1/bestsellers` | The top 100 of a Best Sellers category by its URL, or the top-level categories. |
 | Deal | Get Many | `GET /v1/deals` | Today's Deals, filtered by brand, price, discount or Prime Exclusive. |
+
+Live Results Page bills every results page it reads, so a Limit costs only the pages needed to reach it: about 16 to 48 results come on a page. Each item's `position` runs across the pages, as in the API's own multi-page reads, and `page` is the results page it came from; `organic_rank` is its place among the unsponsored results of that page. Busy (503) and blocked (502) reads are not billed and are tried up to twice more before the node reports the error. Version 0.2.0 replaced this operation's Page field with Return All and Limit and returns one item per result; a workflow built on 0.1.0 that read `search_results` from a single item needs updating ([changelog](CHANGELOG.md)).
 
 Every answer carries the time its data was read (`observed_at`, `as_of`). Full parameter reference: [api.logimu.com/docs](https://api.logimu.com/docs).
 
@@ -57,7 +59,7 @@ For thousands of rows, Logimu's [batch API](https://api.logimu.com/docs#batch) t
 
 ## Pricing
 
-Calls are billed in credits from your Logimu plan, at the prices in the [docs](https://api.logimu.com/docs#credits): a stored product record 0.5, a history lookup 0.05, a page read now 1, a ranked search 2, an offers page 0.5, a search page, deals page or 50 best sellers 1. A lookup that finds nothing, an empty result and a failed read are not billed.
+Calls are billed in credits from your Logimu plan, at the prices in the [docs](https://api.logimu.com/docs#credits): a stored product record 0.5, a history lookup 0.05, a page read now 1, a ranked search 2, an offers page 0.5, a search results page, deals page or 50 best sellers 1 (a Walmart search results page 2). A lookup that finds nothing, an empty result and a failed read are not billed.
 
 ## Resources
 

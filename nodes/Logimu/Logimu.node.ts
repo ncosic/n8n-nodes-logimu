@@ -1,9 +1,16 @@
 import {
+	NodeApiError,
 	NodeConnectionTypes,
+	sleep,
+	type DeclarativeRestApiSettings,
+	type IDataObject,
+	type IExecutePaginationFunctions,
+	type INodeExecutionData,
 	type INodeProperties,
 	type INodePropertyOptions,
 	type INodeType,
 	type INodeTypeDescription,
+	type JsonObject,
 } from 'n8n-workflow';
 
 const amazonMarketplaces: INodePropertyOptions[] = [
@@ -42,6 +49,66 @@ function marketplace(
 	};
 }
 
+// Live search pages: the API serves one results page per call (page 1 to 10) and bills every page it reads,
+// so the node asks for the next page only while it still needs results and the marketplace has more.
+const LIVE_SEARCH_MAX_PAGES = 10;
+const LIVE_SEARCH_RETRIES = 2;
+
+async function paginateLiveSearch(
+	this: IExecutePaginationFunctions,
+	requestOptions: DeclarativeRestApiSettings.ResultOptions,
+): Promise<INodeExecutionData[]> {
+	const returnAll = this.getNodeParameter('returnAll', false) as boolean;
+	const limit = returnAll ? Infinity : (this.getNodeParameter('limit', 50) as number);
+	const results: INodeExecutionData[] = [];
+
+	for (let page = 1; page <= LIVE_SEARCH_MAX_PAGES; page++) {
+		const pageRequest: DeclarativeRestApiSettings.ResultOptions = {
+			...requestOptions,
+			options: { ...requestOptions.options, qs: { ...requestOptions.options.qs, page } },
+		};
+		const body = await requestLiveSearchPage.call(this, pageRequest);
+		const pageResults = Array.isArray(body.search_results)
+			? (body.search_results as IDataObject[])
+			: [];
+		// The marketplace numbers each page from 1. Number the results across pages, as the API's own multi-page
+		// reads do, and say which page each came from.
+		for (const result of pageResults) {
+			results.push({ json: { ...result, position: results.length + 1, page } });
+			if (results.length >= limit) return results;
+		}
+
+		// Amazon answers has_next; Walmart answers its last page number (max_page).
+		const pagination = (body.pagination ?? {}) as IDataObject;
+		const lastPage = Number(pagination.max_page ?? pagination.total_pages) || 0;
+		const hasNext =
+			typeof pagination.has_next === 'boolean' ? pagination.has_next : lastPage > page;
+		if (pageResults.length === 0 || !hasNext) break;
+	}
+	return results;
+}
+
+// A busy live-search slot (503) and a blocked read (502) are not billed and are worth one more try, so a
+// failure on a later page does not throw away the pages already paid for.
+async function requestLiveSearchPage(
+	this: IExecutePaginationFunctions,
+	pageRequest: DeclarativeRestApiSettings.ResultOptions,
+): Promise<IDataObject> {
+	for (let attempt = 0; ; attempt++) {
+		try {
+			const [response] = await this.makeRoutingRequest(pageRequest);
+			return (response?.json ?? {}) as IDataObject;
+		} catch (error) {
+			const httpCode = String((error as { httpCode?: unknown }).httpCode ?? '');
+			if (attempt >= LIVE_SEARCH_RETRIES || (httpCode !== '502' && httpCode !== '503')) {
+				// The request helper already raises a NodeApiError; wrapping it again hands back the same error.
+				throw new NodeApiError(this.getNode(), error as JsonObject);
+			}
+			await sleep(httpCode === '503' ? 10000 : 15000);
+		}
+	}
+}
+
 const productFields: INodeProperties[] = [
 	{
 		displayName: 'Operation',
@@ -69,7 +136,8 @@ const productFields: INodeProperties[] = [
 				name: 'Get History',
 				value: 'getHistory',
 				action: 'Get the price and rank history of a product',
-				description: 'The stored price, sales rank, seller and rating series alone, without the snapshot',
+				description:
+					'The stored price, sales rank, seller and rating series alone, without the snapshot',
 				routing: {
 					request: { method: 'GET', url: '/v1/product', qs: { history_only: 'true' } },
 				},
@@ -84,7 +152,7 @@ const productFields: INodeProperties[] = [
 		required: true,
 		default: '',
 		placeholder: 'B07YYJRXQR',
-		description: 'The product\'s ASIN, or its Walmart item ID on Walmart US',
+		description: "The product's ASIN, or its Walmart item ID on Walmart US",
 		displayOptions: { show: { resource: ['product'], operation: ['get', 'getHistory'] } },
 		routing: { send: { type: 'query', property: 'asin' } },
 	},
@@ -95,7 +163,8 @@ const productFields: INodeProperties[] = [
 		required: true,
 		default: '',
 		placeholder: '619659177201',
-		description: 'UPC, EAN, GTIN or ISBN-13. Other listings that carry the barcode come back in gtin_matches.',
+		description:
+			'UPC, EAN, GTIN or ISBN-13. Other listings that carry the barcode come back in gtin_matches.',
 		displayOptions: { show: { resource: ['product'], operation: ['getByBarcode'] } },
 		routing: { send: { type: 'query', property: 'gtin' } },
 	},
@@ -108,7 +177,8 @@ const productFields: INodeProperties[] = [
 			{
 				name: 'Read If Not Held',
 				value: 'auto',
-				description: 'The stored record, or the product page read from the marketplace when Logimu holds nothing',
+				description:
+					'The stored record, or the product page read from the marketplace when Logimu holds nothing',
 			},
 			{
 				name: 'Read the Page Now',
@@ -122,7 +192,8 @@ const productFields: INodeProperties[] = [
 			},
 		],
 		default: 'cache',
-		description: 'Where the answer comes from. Each choice is billed at its own price; see the API docs.',
+		description:
+			'Where the answer comes from. Each choice is billed at its own price; see the API docs.',
 		displayOptions: { show: { resource: ['product'], operation: ['get', 'getByBarcode'] } },
 		routing: { send: { type: 'query', property: 'mode' } },
 	},
@@ -140,8 +211,13 @@ const searchFields: INodeProperties[] = [
 				name: 'Live Results Page',
 				value: 'livePage',
 				action: 'Read a marketplace search page',
-				description: 'The marketplace\'s own search results page for a query, read now',
-				routing: { request: { method: 'GET', url: '/v1/serp' } },
+				description:
+					"The marketplace's own search results for a query, read now, one item per result. The node reads as many pages as it needs.",
+				routing: {
+					request: { method: 'GET', url: '/v1/serp' },
+					send: { paginate: true },
+					operations: { pagination: paginateLiveSearch },
+				},
 			},
 			{
 				name: 'Ranked Shortlist',
@@ -166,14 +242,29 @@ const searchFields: INodeProperties[] = [
 	},
 	marketplace('search', ['ranked', 'livePage'], allMarketplaces),
 	{
-		displayName: 'Page',
-		name: 'page',
+		displayName: 'Return All',
+		name: 'returnAll',
+		type: 'boolean',
+		default: false,
+		description: 'Whether to return all results or only up to a given limit',
+		displayOptions: { show: { resource: ['search'], operation: ['livePage'] } },
+	},
+	{
+		displayName: 'Limit',
+		name: 'limit',
 		type: 'number',
 		typeOptions: { minValue: 1 },
-		default: 1,
-		description: 'Which results page to read',
+		default: 50,
+		description: 'Max number of results to return',
+		displayOptions: { show: { resource: ['search'], operation: ['livePage'], returnAll: [false] } },
+	},
+	{
+		displayName:
+			'Each results page read costs 1 credit (2 on Walmart US). A page holds about 16 to 48 results; Return All reads at most 10 pages.',
+		name: 'livePageCostNotice',
+		type: 'notice',
+		default: '',
 		displayOptions: { show: { resource: ['search'], operation: ['livePage'] } },
-		routing: { send: { type: 'query', property: 'page' } },
 	},
 	{
 		displayName: 'Additional Fields',
@@ -237,7 +328,7 @@ const offerFields: INodeProperties[] = [
 				value: 'getAll',
 				action: 'Get many offers on a listing',
 				description:
-					'Every offer on the listing\'s offers page now: seller, price, condition, buy box, FBA or FBM, delivery',
+					"Every offer on the listing's offers page now: seller, price, condition, buy box, FBA or FBM, delivery",
 				routing: { request: { method: 'GET', url: '/v1/offers' } },
 			},
 		],
@@ -275,7 +366,8 @@ const offerFields: INodeProperties[] = [
 				name: 'zip',
 				type: 'string',
 				default: '',
-				description: 'Read the offers page as a shopper at this US ZIP code sees it (Amazon US only)',
+				description:
+					'Read the offers page as a shopper at this US ZIP code sees it (Amazon US only)',
 				routing: { send: { type: 'query', property: 'zip' } },
 			},
 		],
@@ -325,7 +417,7 @@ const dealFields: INodeProperties[] = [
 				name: 'Get Many',
 				value: 'getAll',
 				action: 'Get many deals',
-				description: 'Amazon\'s Today\'s Deals page, filtered as Amazon filters it',
+				description: "Amazon's Today's Deals page, filtered as Amazon filters it",
 				routing: { request: { method: 'GET', url: '/v1/deals' } },
 			},
 		],
