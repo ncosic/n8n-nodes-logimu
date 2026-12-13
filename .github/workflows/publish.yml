@@ -57,6 +57,8 @@ on:
     tags:
       # Matches 0.1.0, v0.1.0 and 2.0.0-rc.1.
       - '*.*.*'
+  # Manual run from main, for a release whose tag run failed outside the code.
+  workflow_dispatch:
 
 jobs:
   publish:
@@ -89,3 +91,5 @@ jobs:
         run: npm run release
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          # Shows why npm refuses an upload (trusted-publisher exchange, auth).
+          NPM_CONFIG_LOGLEVEL: verbose
