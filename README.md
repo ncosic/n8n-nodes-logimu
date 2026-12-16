@@ -2,6 +2,8 @@
 
 An [n8n](https://n8n.io/) community node for [Logimu](https://www.logimu.com/): Amazon (11 marketplaces) and Walmart US product data in your workflows. Look up a product by ASIN or barcode with its price, buy box, sellers, sales rank and the observed price, rank and seller history; search products; read a listing's offers, a Best Sellers list or Today's Deals.
 
+Setup guide, credit cost of every operation and three ready workflows to import: [logimu.com/n8n](https://www.logimu.com/n8n/).
+
 [Installation](#installation) · [Credentials](#credentials) · [Operations](#operations) · [Example](#example) · [Pricing](#pricing) · [Resources](#resources)
 
 ## Installation
